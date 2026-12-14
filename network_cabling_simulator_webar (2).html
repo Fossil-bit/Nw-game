@@ -1,0 +1,2121 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Network Cabling Simulator WebAR - เกมเรียนรู้ระบบเครือข่ายและสายสัญญาณ</title>
+
+  <!-- Google Fonts: Prompt & Noto Sans Thai -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- MediaPipe Hands for Real-Time Index Finger Tracking -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'Noto Sans Thai', 'sans-serif'],
+          },
+          colors: {
+            surface: '#FFFFFF',
+            softgray: '#F8FAFC',
+            brand: {
+              light: '#E0F2FE',
+              sky: '#38BDF8',
+              blue: '#0284C7',
+              navy: '#0F172A',
+              deep: '#1E3A8A'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #F8FAFC;
+      font-family: 'Prompt', 'Noto Sans Thai', sans-serif;
+      color: #0F172A;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Glassmorphism Panels */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(2, 132, 199, 0.05);
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(226, 232, 240, 0.95);
+      box-shadow: 0 18px 40px -10px rgba(15, 23, 42, 0.1), 0 4px 16px -4px rgba(14, 165, 233, 0.08);
+    }
+
+    /* Virtual Lab Subtle AR Grid Background */
+    .virtual-lab-bg {
+      background-color: #F8FAFC;
+      background-image:
+        radial-gradient(circle at 50% 35%, rgba(224, 242, 254, 0.7) 0%, rgba(248, 250, 252, 0.95) 65%),
+        linear-gradient(to right, rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    /* AR Draggable Device Styling */
+    .ar-device {
+      touch-action: none;
+      cursor: grab;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+      will-change: left, top, transform;
+    }
+
+    .ar-device.dragging {
+      cursor: grabbing;
+      z-index: 35 !important;
+      box-shadow: 0 28px 50px -10px rgba(2, 132, 199, 0.28), 0 12px 24px -6px rgba(15, 23, 42, 0.14);
+    }
+
+    /* AR Ground Reticle Ring underneath devices */
+    .ar-reticle {
+      position: absolute;
+      bottom: -16px;
+      left: 50%;
+      transform: translateX(-50%) rotateX(68deg);
+      width: 130px;
+      height: 130px;
+      border-radius: 9999px;
+      border: 2px dashed rgba(2, 132, 199, 0.45);
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, transparent 70%);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    .ar-device.dragging .ar-reticle {
+      border-style: solid;
+      border-color: #0284C7;
+      width: 150px;
+      height: 150px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.32) 0%, transparent 72%);
+      animation: pulseReticle 1.2s infinite ease-in-out;
+    }
+
+    @keyframes pulseReticle {
+      0%, 100% { opacity: 0.75; transform: translateX(-50%) rotateX(68deg) scale(0.96); }
+      50% { opacity: 1; transform: translateX(-50%) rotateX(68deg) scale(1.06); }
+    }
+
+    /* Port Connector Magnetic Glow */
+    .port-connector {
+      touch-action: none;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .port-connector:hover,
+    .port-hover-snap {
+      transform: scale(1.24);
+      border-color: #0284C7 !important;
+      box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.35), 0 0 18px rgba(2, 132, 199, 0.65);
+    }
+
+    .port-connected {
+      border-color: #0284C7 !important;
+      background-color: #E0F2FE !important;
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.25);
+    }
+
+    /* Custom Scrollbar for Lesson Modal */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(241, 245, 249, 0.6);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.5);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(14, 165, 233, 0.6);
+    }
+
+    /* Mirrored video for Front/Selfie Webcam so finger pointing matches left/right naturally */
+    .camera-mirrored {
+      transform: scaleX(-1);
+    }
+
+    /* AR Index Finger Aiming Reticle */
+    #finger-ar-reticle {
+      position: fixed;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+      z-index: 45;
+      transform: translate(-50%, -50%);
+      transition: opacity 0.2s ease;
+      will-change: left, top;
+    }
+
+    .cable-aim-active {
+      filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.9));
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-100 selection:text-sky-900">
+
+  <!-- ===================================================================== -->
+  <!-- BACKGROUND LAYER: LIVE WEBRTC CAMERA OR VIRTUAL LAB FALLBACK          -->
+  <!-- ===================================================================== -->
+  <div id="ar-background-container" class="fixed inset-0 w-full h-full z-0 virtual-lab-bg overflow-hidden">
+    <!-- Live Camera Feed -->
+    <video id="ar-camera-video" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
+    <!-- Subtle Light Overlay over Camera for UI Legibility -->
+    <div id="camera-legibility-overlay" class="hidden absolute inset-0 bg-white/10 pointer-events-none"></div>
+
+    <!-- Virtual Lab Decorative AR Horizon & Anchor Guides -->
+    <div id="virtual-lab-decor" class="absolute inset-0 pointer-events-none flex flex-col items-center justify-center">
+      <div class="w-[82vw] max-w-3xl h-[54vh] rounded-[2.5rem] border border-dashed border-sky-300/60 bg-white/25 flex flex-col items-center justify-end pb-4">
+        <span class="text-[11px] font-medium tracking-wider uppercase text-sky-700/60 bg-white/75 px-3 py-1 rounded-full border border-sky-100">
+          พื้นที่จำลองโต๊ะปฏิบัติการเครือข่าย (Virtual Lab AR Surface)
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- GLOBAL TOP-RIGHT SOUND TOGGLE (ALWAYS ACCESSIBLE)                     -->
+  <!-- ===================================================================== -->
+  <div class="fixed top-3 right-3 sm:top-4 sm:right-4 z-50 flex items-center gap-2">
+    <button id="btn-sound-toggle" onclick="toggleMute()" aria-label="เปิดหรือปิดเสียง" class="glass-panel p-2.5 sm:p-3 rounded-2xl text-slate-700 hover:text-sky-600 hover:bg-white transition active:scale-95 flex items-center justify-center" title="เปิด/ปิดเสียง">
+      <!-- Sound On Icon -->
+      <svg id="icon-sound-on" class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+      </svg>
+      <!-- Sound Muted Icon -->
+      <svg id="icon-sound-off" class="w-5 h-5 text-slate-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 1: HOME SCREEN                                                 -->
+  <!-- ===================================================================== -->
+  <main id="screen-home" class="relative z-20 w-full h-full flex items-center justify-center p-4 sm:p-6">
+    <div class="glass-card w-full max-w-lg rounded-[2rem] p-6 sm:p-10 text-center relative overflow-hidden">
+      <!-- Decorative Top Accent -->
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sky-50 border border-sky-200/80 text-sky-700 text-xs sm:text-sm font-medium mb-5">
+        <span class="w-2 h-2 rounded-full bg-sky-500 animate-pulse"></span>
+        WebAR Interactive Learning
+      </div>
+
+      <!-- Minimal Network Icon Emblem -->
+      <div class="w-20 h-20 mx-auto mb-5 rounded-3xl bg-gradient-to-br from-sky-50 to-blue-100 border border-sky-200/80 flex items-center justify-center shadow-sm">
+        <svg class="w-11 h-11 text-sky-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <rect x="2" y="3" width="8" height="6" rx="1.5" class="fill-white" />
+          <rect x="14" y="15" width="8" height="6" rx="1.5" class="fill-white" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 9v3a3 3 0 003 3h5" />
+          <circle cx="6" cy="6" r="0.8" fill="currentColor" />
+          <circle cx="18" cy="18" r="0.8" fill="currentColor" />
+        </svg>
+      </div>
+
+      <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mb-2">
+        ระบบเครือข่ายและสายสัญญาณ
+      </h1>
+      <p class="text-sm sm:text-base font-medium text-sky-600 mb-4">
+        Network Cabling Simulator (WebAR)
+      </p>
+      <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md mx-auto mb-8">
+        เรียนรู้การเลือกและเชื่อมต่อสายสัญญาณเครือข่ายในโลกเสมือนจริง
+        ลากวางอุปกรณ์กลางอากาศ เชื่อมสายระหว่างพอร์ต และใช้นิ้วชี้เล็งที่สายเพื่อส่งข้อมูล
+      </p>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button onclick="startGame(true)" class="w-full sm:w-auto flex-1 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-semibold text-sm sm:text-base shadow-lg shadow-sky-500/25 transition transform active:scale-95 flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <span>เริ่มเกม AR</span>
+        </button>
+
+        <button onclick="openLessonModal()" class="w-full sm:w-auto flex-1 px-6 py-3.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-semibold text-sm sm:text-base shadow-sm transition transform active:scale-95 flex items-center justify-center gap-2">
+          <svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+          <span>บทเรียน</span>
+        </button>
+      </div>
+
+      <!-- Quick Mode Hint -->
+      <p class="mt-5 text-[11px] text-slate-400">
+        รองรับทั้งกล้อง AR จริง และโหมดจำลองพื้นหลัง (Virtual Lab Mode)
+      </p>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 2: AR GAMEPLAY VIEW                                            -->
+  <!-- ===================================================================== -->
+  <section id="screen-game" class="hidden relative z-10 w-full h-full flex flex-col justify-between pointer-events-none">
+
+    <!-- TOP HUD: Controls & Mission Card -->
+    <header class="w-full pt-3 px-3 sm:pt-4 sm:px-5 pr-16 sm:pr-20 pointer-events-auto flex flex-col gap-2.5 max-w-5xl mx-auto">
+      <!-- Top Action Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- Left: Home & Level Progress -->
+        <div class="flex items-center gap-2">
+          <button onclick="goHome()" class="glass-panel p-2 sm:p-2.5 rounded-2xl text-slate-700 hover:text-sky-600 hover:bg-white transition active:scale-95" title="กลับหน้าหลัก">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+            </svg>
+          </button>
+
+          <div class="glass-panel px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl flex items-center gap-2.5">
+            <span id="hud-level-badge" class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 font-semibold text-xs sm:text-sm">
+              ด่านที่ 1/4
+            </span>
+            <div class="text-xs sm:text-sm font-semibold text-slate-700">
+              คะแนน: <span id="hud-score" class="text-sky-600 font-bold">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: AR Controls (Camera Toggle, Flip Camera, Scale +/-, Lesson) -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <!-- Camera / Virtual Lab Toggle -->
+          <button id="btn-toggle-camera" onclick="toggleCameraMode()" class="glass-panel px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-semibold text-slate-800 hover:bg-white flex items-center gap-1.5 transition active:scale-95" title="สลับโหมดกล้อง AR / ห้องแล็บจำลอง">
+            <span id="camera-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="camera-mode-label" class="max-w-[115px] sm:max-w-none truncate">Virtual Lab</span>
+          </button>
+
+          <!-- Flip Front/Rear Camera Button (Shown when Camera is active) -->
+          <button id="btn-flip-camera" onclick="flipCameraFacing()" class="hidden glass-panel p-2 sm:p-2.5 rounded-2xl text-slate-700 hover:bg-white transition active:scale-95" title="สลับกล้องหน้า / กล้องหลัง" aria-label="สลับกล้องหน้าหรือกล้องหลัง">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5 text-sky-600" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+
+          <!-- Device Scale +/- Controls -->
+          <div class="glass-panel rounded-2xl flex items-center overflow-hidden">
+            <button onclick="adjustDeviceScale(-0.1)" class="px-2.5 py-2 text-slate-700 hover:bg-sky-50 hover:text-sky-700 font-bold text-xs sm:text-sm transition active:scale-95" title="ย่อขนาดอุปกรณ์">
+              −
+            </button>
+            <span id="scale-indicator" class="px-1.5 text-[11px] font-medium text-slate-500 hidden md:inline">100%</span>
+            <button onclick="adjustDeviceScale(0.1)" class="px-2.5 py-2 text-slate-700 hover:bg-sky-50 hover:text-sky-700 font-bold text-xs sm:text-sm transition active:scale-95" title="ขยายขนาดอุปกรณ์">
+              +
+            </button>
+          </div>
+
+          <!-- Lesson Button -->
+          <button onclick="openLessonModal()" class="glass-panel px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-semibold text-sky-700 hover:bg-white flex items-center gap-1.5 transition active:scale-95" title="เปิดบทเรียน">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+            <span class="hidden sm:inline">บทเรียน</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mission Prompt Card -->
+      <div class="glass-panel rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 flex items-start sm:items-center justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-sky-500/10 border border-sky-200 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+            <svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div>
+            <p id="mission-text" class="text-xs sm:text-sm md:text-base font-semibold text-slate-900 leading-snug">
+              เชื่อมต่อ PC เข้ากับ Switch ภายในห้องทำงาน ระยะห่าง 15 เมตร
+            </p>
+            <div class="flex flex-wrap items-center gap-2 mt-0.5">
+              <p id="mission-subhint" class="text-[11px] text-slate-500">
+                ลากสายเชื่อม 2 พอร์ต แล้วใช้นิ้วชี้เล็งที่สายหรือกดปุ่มเพื่อเชื่อมต่อข้อมูล
+              </p>
+              <span id="hand-tracking-pill" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200/80">
+                <span id="hand-tracking-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                <span id="hand-tracking-text">กำลังเตรียมระบบตรวจจับนิ้วชี้...</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Reset Cable Button -->
+        <button id="btn-clear-cable" onclick="clearCableConnection(true)" class="hidden shrink-0 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium transition active:scale-95">
+          ถอดสาย
+        </button>
+      </div>
+    </header>
+
+    <!-- CENTER AR PLAYFIELD: DRAGGABLE DEVICES + REAL-TIME SVG BEZIER CABLE -->
+    <div id="ar-playfield" class="fixed inset-0 w-full h-full z-10 pointer-events-auto overflow-hidden">
+
+      <!-- Real-Time SVG Cable & Data Packet Layer -->
+      <svg id="cable-svg-layer" class="absolute inset-0 w-full h-full pointer-events-none z-20">
+        <defs>
+          <filter id="cable-shadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="8" stdDeviation="5" flood-color="#0F172A" flood-opacity="0.16" />
+          </filter>
+          <filter id="packet-glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        <!-- Cable Shadow / Outer Jacket -->
+        <path id="cable-shadow-path" d="" fill="none" stroke="rgba(15,23,42,0.12)" stroke-width="10" stroke-linecap="round" />
+        <!-- Main Colored Cable Path -->
+        <path id="cable-main-path" d="" fill="none" stroke="#0284C7" stroke-width="6.5" stroke-linecap="round" filter="url(#cable-shadow)" />
+        <!-- Inner Specular Highlight Line -->
+        <path id="cable-highlight-path" d="" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="10 6" />
+
+        <!-- Cable Plug Heads -->
+        <circle id="cable-plug-start" cx="0" cy="0" r="7" fill="#0284C7" stroke="#FFFFFF" stroke-width="2.5" class="hidden" />
+        <circle id="cable-plug-end" cx="0" cy="0" r="7" fill="#0284C7" stroke="#FFFFFF" stroke-width="2.5" class="hidden" />
+
+        <!-- Data Packets Container -->
+        <g id="data-packets-group"></g>
+      </svg>
+
+      <!-- AR Index Finger Aiming Reticle & Progress Ring -->
+      <div id="finger-ar-reticle" class="hidden">
+        <div class="relative flex flex-col items-center">
+          <div class="relative w-16 h-16 flex items-center justify-center">
+            <!-- Outer Pulsing Halo -->
+            <div id="reticle-halo" class="absolute inset-1 rounded-full bg-sky-400/15 border border-sky-400/50 transition-transform duration-150"></div>
+            <!-- SVG Circular Dwell Progress Gauge -->
+            <svg class="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+              <circle cx="32" cy="32" r="24" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="3.5" />
+              <circle id="reticle-progress-circle" cx="32" cy="32" r="24" fill="none" stroke="#0EA5E9" stroke-width="4"
+                stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="150.8" />
+            </svg>
+            <!-- Center Precision Aim Dot -->
+            <div id="reticle-center-dot" class="w-3 h-3 rounded-full bg-sky-500 ring-2 ring-white shadow-md transition-transform"></div>
+          </div>
+          <!-- Contextual Status Label -->
+          <span id="reticle-label" class="mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-900/80 text-white backdrop-blur-md whitespace-nowrap shadow-sm">
+            นิ้วชี้ AR • เล็งพอร์ตหรือสาย
+          </span>
+        </div>
+      </div>
+
+      <!-- DEVICE 1 (Left Side Node) -->
+      <div id="device-1" data-device="1" class="ar-device absolute z-20 glass-card rounded-3xl p-3.5 sm:p-4 w-40 sm:w-48 flex flex-col items-center text-center" style="left: 22%; top: 48%; transform: translate(-50%, -50%) scale(1);">
+        <div class="ar-reticle"></div>
+
+        <!-- Status LED + Drag Handle Pill -->
+        <div class="w-full flex items-center justify-between mb-2">
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">ฝั่งที่ 1</span>
+          <span id="led-1" class="w-2.5 h-2.5 rounded-full bg-slate-300 ring-2 ring-white transition-colors"></span>
+        </div>
+
+        <!-- Dynamic SVG Device Graphic -->
+        <div id="device-1-icon" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-sky-50/90 border border-sky-100 flex items-center justify-center mb-2.5 pointer-events-none">
+          <!-- Injected by JS -->
+        </div>
+
+        <h3 id="device-1-name" class="text-xs sm:text-sm font-bold text-slate-900 leading-tight pointer-events-none">
+          PC คอมพิวเตอร์
+        </h3>
+        <p id="device-1-sub" class="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 pointer-events-none">
+          พอร์ต RJ45 LAN
+        </p>
+
+        <!-- Interactive Port Socket 1 -->
+        <div class="mt-3 pt-2.5 border-t border-slate-100 w-full flex items-center justify-center gap-2">
+          <span class="text-[10px] font-medium text-slate-500 pointer-events-none">พอร์ต 1</span>
+          <button id="port-1" data-port="1" type="button" aria-label="พอร์ตอุปกรณ์ฝั่งที่ 1" class="port-connector w-8 h-8 rounded-xl bg-white border-2 border-slate-300 flex items-center justify-center shadow-sm cursor-crosshair">
+            <span class="w-3 h-3 rounded-sm bg-slate-700 pointer-events-none"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- DEVICE 2 (Right Side Node) -->
+      <div id="device-2" data-device="2" class="ar-device absolute z-20 glass-card rounded-3xl p-3.5 sm:p-4 w-40 sm:w-48 flex flex-col items-center text-center" style="left: 78%; top: 48%; transform: translate(-50%, -50%) scale(1);">
+        <div class="ar-reticle"></div>
+
+        <!-- Status LED + Drag Handle Pill -->
+        <div class="w-full flex items-center justify-between mb-2">
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">ฝั่งที่ 2</span>
+          <span id="led-2" class="w-2.5 h-2.5 rounded-full bg-slate-300 ring-2 ring-white transition-colors"></span>
+        </div>
+
+        <!-- Dynamic SVG Device Graphic -->
+        <div id="device-2-icon" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-sky-50/90 border border-sky-100 flex items-center justify-center mb-2.5 pointer-events-none">
+          <!-- Injected by JS -->
+        </div>
+
+        <h3 id="device-2-name" class="text-xs sm:text-sm font-bold text-slate-900 leading-tight pointer-events-none">
+          Network Switch
+        </h3>
+        <p id="device-2-sub" class="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 pointer-events-none">
+          พอร์ต RJ45 Uplink
+        </p>
+
+        <!-- Interactive Port Socket 2 -->
+        <div class="mt-3 pt-2.5 border-t border-slate-100 w-full flex items-center justify-center gap-2">
+          <button id="port-2" data-port="2" type="button" aria-label="พอร์ตอุปกรณ์ฝั่งที่ 2" class="port-connector w-8 h-8 rounded-xl bg-white border-2 border-slate-300 flex items-center justify-center shadow-sm cursor-crosshair">
+            <span class="w-3 h-3 rounded-sm bg-slate-700 pointer-events-none"></span>
+          </button>
+          <span class="text-[10px] font-medium text-slate-500 pointer-events-none">พอร์ต 2</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- FEEDBACK TOAST BANNER (FLOATING ABOVE BOTTOM DOCK) -->
+    <div id="feedback-toast" class="hidden relative z-30 mx-auto w-[92%] max-w-xl mb-2 pointer-events-auto transition-all duration-300">
+      <div id="feedback-card" class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-emerald-500 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div id="feedback-icon-wrap" class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
+            <!-- Icon injected dynamically -->
+          </div>
+          <div>
+            <h4 id="feedback-title" class="text-xs sm:text-sm font-bold text-slate-900">เชื่อมต่อสำเร็จ!</h4>
+            <p id="feedback-desc" class="text-xs text-slate-600 leading-relaxed mt-0.5">คำอธิบาย</p>
+          </div>
+        </div>
+        <button id="btn-next-level" onclick="nextLevel()" class="hidden shrink-0 w-full sm:w-auto px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition active:scale-95">
+          ด่านถัดไป →
+        </button>
+      </div>
+    </div>
+
+    <!-- BOTTOM DOCK: CABLE SELECTOR & TEST CONNECTION BUTTON -->
+    <footer class="relative z-30 w-full px-3 pb-3 sm:px-5 sm:pb-5 pointer-events-auto max-w-4xl mx-auto">
+      <div class="glass-panel rounded-3xl p-3 sm:p-4">
+        <div class="flex items-center justify-between mb-2 px-1">
+          <span class="text-[11px] sm:text-xs font-semibold text-slate-600">
+            1. เลือกชนิดสายสัญญาณ แล้วลากจากพอร์ต 1 → พอร์ต 2
+          </span>
+          <span id="selected-cable-badge" class="text-[11px] font-semibold text-sky-600 bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-100">
+            UTP Straight-through
+          </span>
+        </div>
+
+        <!-- 4 Cable Option Pills -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+          <button onclick="selectCable('straight')" data-cable="straight" class="cable-option-btn active-cable rounded-2xl p-2.5 text-left border-2 border-sky-500 bg-sky-50/90 transition active:scale-95 flex items-center gap-2.5">
+            <span class="w-3.5 h-3.5 rounded-full bg-sky-500 shrink-0 ring-2 ring-white shadow-sm"></span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 truncate">UTP Straight</div>
+              <div class="text-[10px] text-slate-500 truncate">สายตรง (T568B)</div>
+            </div>
+          </button>
+
+          <button onclick="selectCable('crossover')" data-cable="crossover" class="cable-option-btn rounded-2xl p-2.5 text-left border border-slate-200/90 bg-white/80 hover:bg-white transition active:scale-95 flex items-center gap-2.5">
+            <span class="w-3.5 h-3.5 rounded-full bg-amber-500 shrink-0 ring-2 ring-white shadow-sm"></span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 truncate">UTP Crossover</div>
+              <div class="text-[10px] text-slate-500 truncate">สายไขว้ (A↔B)</div>
+            </div>
+          </button>
+
+          <button onclick="selectCable('fiber')" data-cable="fiber" class="cable-option-btn rounded-2xl p-2.5 text-left border border-slate-200/90 bg-white/80 hover:bg-white transition active:scale-95 flex items-center gap-2.5">
+            <span class="w-3.5 h-3.5 rounded-full bg-cyan-400 shrink-0 ring-2 ring-white shadow-sm"></span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 truncate">Fiber Optic</div>
+              <div class="text-[10px] text-slate-500 truncate">สายใยแก้วนำแสง</div>
+            </div>
+          </button>
+
+          <button onclick="selectCable('coaxial')" data-cable="coaxial" class="cable-option-btn rounded-2xl p-2.5 text-left border border-slate-200/90 bg-white/80 hover:bg-white transition active:scale-95 flex items-center gap-2.5">
+            <span class="w-3.5 h-3.5 rounded-full bg-slate-700 shrink-0 ring-2 ring-white shadow-sm"></span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 truncate">Coaxial</div>
+              <div class="text-[10px] text-slate-500 truncate">สายโคแอกเชียล</div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Primary Action Button: Test Connection -->
+        <button id="btn-test-connection" onclick="testConnection()" disabled class="w-full py-3 sm:py-3.5 rounded-2xl font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 bg-slate-200 text-slate-400 cursor-not-allowed">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span id="btn-test-label">กรุณาลากสายเชื่อมทั้ง 2 พอร์ตก่อนทดสอบ</span>
+        </button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 3: SUMMARY SCREEN                                              -->
+  <!-- ===================================================================== -->
+  <section id="screen-summary" class="hidden relative z-30 w-full h-full flex items-center justify-center p-4 sm:p-6">
+    <div class="glass-card w-full max-w-md rounded-[2rem] p-6 sm:p-9 text-center">
+      <div class="w-20 h-20 mx-auto mb-4 rounded-3xl bg-gradient-to-br from-emerald-50 to-sky-100 border border-emerald-200 flex items-center justify-center">
+        <svg class="w-11 h-11 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+        </svg>
+      </div>
+
+      <span class="inline-block px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-xs font-semibold mb-2">
+        ภารกิจเสร็จสิ้นครบทั้ง 4 ด่าน
+      </span>
+      <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mb-1">สรุปผลการทดสอบ</h2>
+      <p id="summary-rank" class="text-sm sm:text-base font-semibold text-sky-600 mb-6">
+        ระดับ: วิศวกรเครือข่ายระดับเชี่ยวชาญ (Network Specialist)
+      </p>
+
+      <div class="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-5 mb-6">
+        <div class="text-xs text-slate-500 mb-1">คะแนนรวมทั้งหมด</div>
+        <div class="text-4xl font-extrabold text-slate-900">
+          <span id="summary-final-score">400</span>
+          <span class="text-base font-medium text-slate-400">/ 400</span>
+        </div>
+        <p id="summary-comment" class="text-xs text-slate-600 mt-2">
+          ยอดเยี่ยม! คุณเลือกใช้ชนิดสายสัญญาณได้อย่างแม่นยำตามมาตรฐานสากล
+        </p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button onclick="startGame(false)" class="flex-1 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-semibold text-sm shadow-lg shadow-sky-500/25 transition active:scale-95">
+          เล่นใหม่อีกครั้ง
+        </button>
+        <button onclick="openLessonModal()" class="flex-1 py-3.5 px-5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-semibold text-sm transition active:scale-95">
+          ทบทวนบทเรียน
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: LESSON MENU (4 MINIMAL KNOWLEDGE CARDS)                        -->
+  <!-- ===================================================================== -->
+  <div id="lesson-modal" class="hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="glass-card w-full max-w-4xl max-h-[90vh] rounded-[2rem] flex flex-col overflow-hidden bg-white/95">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-600">Network Cabling Knowledge</span>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900">บทเรียนเรื่องสายสัญญาณเครือข่าย</h2>
+        </div>
+        <button onclick="closeLessonModal()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition active:scale-95" aria-label="ปิดบทเรียน">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Scrollable Body: 4 Cards -->
+      <div class="p-4 sm:p-7 overflow-y-auto custom-scroll space-y-5">
+
+        <!-- CARD 1: UTP CABLE & T568A / T568B COLOR STRIPES -->
+        <article class="rounded-3xl bg-slate-50/90 border border-slate-200/80 p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-xl bg-sky-500 text-white font-bold text-sm flex items-center justify-center">1</span>
+              <h3 class="text-base sm:text-lg font-bold text-slate-900">สาย UTP (Unshielded Twisted Pair)</h3>
+            </div>
+            <span class="text-xs font-semibold px-3 py-1 rounded-full bg-sky-100 text-sky-700">ระยะสูงสุด 100 เมตร</span>
+          </div>
+
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+            สายคู่บิดเกลียวหุ้มฉนวน นิยมใช้หัวต่อแบบ <strong>RJ45</strong> แบ่งรูปแบบการเข้าหัวออกเป็น 2 ประเภทหลัก:
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200/70">
+              <div class="text-xs font-bold text-sky-700 mb-1">• สายตรง (Straight-through)</div>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                เข้าหัวมาตรฐาน <strong>T568B ทั้ง 2 ฝั่ง</strong> ใช้เชื่อมต่อ<strong>อุปกรณ์ต่างชนิดกัน</strong> เช่น PC ↔ Switch, Switch ↔ Router
+              </p>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200/70">
+              <div class="text-xs font-bold text-amber-600 mb-1">• สายไขว้ (Crossover)</div>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                ฝั่งหนึ่งเข้าหัว <strong>T568A</strong> อีกฝั่งเข้าหัว <strong>T568B</strong> เพื่อสลับขาส่ง (TX) และขารับ (RX) ใช้กับ<strong>อุปกรณ์ชนิดเดียวกันรุ่นเก่า</strong> (ไม่มี Auto-MDIX) เช่น Switch ↔ Switch หรือ PC ↔ PC
+              </p>
+            </div>
+          </div>
+
+          <!-- Visual T568A & T568B Color Diagrams -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Standard T568A -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80">
+              <div class="text-xs font-bold text-slate-800 mb-3 flex items-center justify-between">
+                <span>มาตรฐาน T568A (เรียงขา 1 → 8)</span>
+                <span class="text-[10px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">เริ่มด้วยคู่สีเขียว</span>
+              </div>
+              <div id="diagram-t568a" class="grid grid-cols-8 gap-1.5 text-center"></div>
+            </div>
+
+            <!-- Standard T568B -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80">
+              <div class="text-xs font-bold text-slate-800 mb-3 flex items-center justify-between">
+                <span>มาตรฐาน T568B (เรียงขา 1 → 8)</span>
+                <span class="text-[10px] font-medium text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">เริ่มด้วยคู่สีส้ม</span>
+              </div>
+              <div id="diagram-t568b" class="grid grid-cols-8 gap-1.5 text-center"></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- CARD 2 & CARD 3 GRID -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <!-- CARD 2: FIBER OPTIC -->
+          <article class="rounded-3xl bg-slate-50/90 border border-slate-200/80 p-5 sm:p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-8 h-8 rounded-xl bg-cyan-500 text-white font-bold text-sm flex items-center justify-center">2</span>
+                  <h3 class="text-base sm:text-lg font-bold text-slate-900">สาย Fiber Optic</h3>
+                </div>
+                <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-cyan-100 text-cyan-800">ส่งด้วยแสง</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-3">
+                ส่งข้อมูลผ่านพัลส์แสงภายในแกนเส้นใยแก้วนำแสง ทำให้มีความเร็วในการรับ-ส่งข้อมูลสูงมาก และ<strong>ไม่ถูกรบกวนจากคลื่นแม่เหล็กไฟฟ้า (EMI)</strong>
+              </p>
+            </div>
+            <div class="bg-white rounded-2xl p-3 border border-slate-200/70 text-xs text-slate-700">
+              <strong>ระยะทางและการใช้งาน:</strong> เดินสายได้ไกลตั้งแต่หลายร้อยเมตรจนถึงหลายสิบกิโลเมตร เหมาะสำหรับเชื่อมเครือข่ายระหว่างอาคาร (Backbone) หรืออินเทอร์เน็ตความเร็วสูง
+            </div>
+          </article>
+
+          <!-- CARD 3: COAXIAL -->
+          <article class="rounded-3xl bg-slate-50/90 border border-slate-200/80 p-5 sm:p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-8 h-8 rounded-xl bg-slate-800 text-white font-bold text-sm flex items-center justify-center">3</span>
+                  <h3 class="text-base sm:text-lg font-bold text-slate-900">สาย Coaxial</h3>
+                </div>
+                <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-800">แกนทองแดง</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-3">
+                มีแกนทองแดงเดี่ยวตรงกลาง หุ้มด้วยฉนวนหนาและตาข่ายโลหะ (Shield) ป้องกันสัญญาณรบกวน ใช้หัวต่อแบบเกลียว (F-Type) หรือ BNC
+              </p>
+            </div>
+            <div class="bg-white rounded-2xl p-3 border border-slate-200/70 text-xs text-slate-700">
+              <strong>การใช้งานหลัก:</strong> เชื่อมต่ออินเทอร์เน็ตความเร็วสูงผ่านระบบเคเบิล (DOCSIS) เข้าสู่ <strong>Cable Modem</strong> รวมถึงระบบกล้องวงจรปิด (CCTV) และเคเบิลทีวี
+            </div>
+          </article>
+        </div>
+
+        <!-- CARD 4: COMPARISON TABLE -->
+        <article class="rounded-3xl bg-slate-50/90 border border-slate-200/80 p-5 sm:p-6">
+          <div class="flex items-center gap-2.5 mb-3">
+            <span class="w-8 h-8 rounded-xl bg-blue-600 text-white font-bold text-sm flex items-center justify-center">4</span>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">ตารางเปรียบเทียบสายสัญญาณเครือข่าย</h3>
+          </div>
+
+          <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-100/80 text-slate-700 border-b border-slate-200">
+                  <th class="py-3 px-3.5 font-bold">ชนิดสาย</th>
+                  <th class="py-3 px-3.5 font-bold">ความเร็ว</th>
+                  <th class="py-3 px-3.5 font-bold">ระยะทางสูงสุด</th>
+                  <th class="py-3 px-3.5 font-bold">การใช้งานที่เหมาะสม</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-slate-600">
+                <tr class="hover:bg-sky-50/40">
+                  <td class="py-3 px-3.5 font-semibold text-slate-900">UTP (สายคู่บิดเกลียว)</td>
+                  <td class="py-3 px-3.5 text-sky-700 font-medium">1 - 10 Gbps</td>
+                  <td class="py-3 px-3.5">100 เมตร</td>
+                  <td class="py-3 px-3.5">ระบบ LAN ภายในอาคาร, เชื่อม PC, Switch, Router</td>
+                </tr>
+                <tr class="hover:bg-sky-50/40">
+                  <td class="py-3 px-3.5 font-semibold text-slate-900">Fiber Optic (ใยแก้วนำแสง)</td>
+                  <td class="py-3 px-3.5 text-cyan-700 font-medium">10 - 100+ Gbps</td>
+                  <td class="py-3 px-3.5">500 ม. - 40+ กม.</td>
+                  <td class="py-3 px-3.5">เชื่อมระหว่างอาคาร, โครงข่ายหลัก (Backbone), กัน EMI</td>
+                </tr>
+                <tr class="hover:bg-sky-50/40">
+                  <td class="py-3 px-3.5 font-semibold text-slate-900">Coaxial (สายโคแอกเชียล)</td>
+                  <td class="py-3 px-3.5 text-slate-700 font-medium">10 Mbps - 1+ Gbps</td>
+                  <td class="py-3 px-3.5">185 - 500 เมตร</td>
+                  <td class="py-3 px-3.5">Cable Modem (DOCSIS), เคเบิลทีวี, กล้อง CCTV</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * =========================================================================
+     * MODULE 1: APPLE-STYLE SYNTHESIZED WEB AUDIO ENGINE (NO EXTERNAL FILES)
+     * Uses Sine & Triangle waves + Low-pass Filter + Smooth ADSR Envelopes
+     * =========================================================================
+     */
+    const SoundEngine = {
+      ctx: null,
+      muted: false,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+
+      // 1. UI Tap: Clean 35ms soft tactile iOS-style click
+      playTap() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(780, now);
+        osc.frequency.exponentialRampToValueAtTime(420, now + 0.035);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1400, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.038);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.04);
+      },
+
+      // 2. Cable Snap: Crisp upward-gliding soft pop when selecting or snapping cable
+      playSnap() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.085);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1800, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.1);
+      },
+
+      // 3. Success Chime: Warm Apple Pay-style 3-note major arpeggio (C5 -> E5 -> G5)
+      playSuccess() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const notes = [523.25, 659.25, 783.99]; // C5, E5, G5
+        const now = this.ctx.currentTime;
+
+        notes.forEach((freq, idx) => {
+          const startTime = now + idx * 0.095;
+          const osc = this.ctx.createOscillator();
+          const osc2 = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, startTime);
+
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(freq * 2, startTime);
+
+          const harmonicGain = this.ctx.createGain();
+          harmonicGain.gain.setValueAtTime(0.08, startTime);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(2200, startTime);
+
+          gain.gain.setValueAtTime(0.0001, startTime);
+          gain.gain.linearRampToValueAtTime(0.16, startTime + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.45);
+
+          osc.connect(filter);
+          osc2.connect(harmonicGain);
+          harmonicGain.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(startTime);
+          osc2.start(startTime);
+          osc.stop(startTime + 0.48);
+          osc2.stop(startTime + 0.48);
+        });
+      },
+
+      // 4. Soft Error: Polite, gentle 2-beat low thud (never harsh or alarming)
+      playError() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const beats = [
+          { time: now, freq: 185 },
+          { time: now + 0.13, freq: 146.83 }
+        ];
+
+        beats.forEach(beat => {
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(beat.freq, beat.time);
+          osc.frequency.exponentialRampToValueAtTime(beat.freq * 0.72, beat.time + 0.14);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(420, beat.time);
+
+          gain.gain.setValueAtTime(0.0001, beat.time);
+          gain.gain.linearRampToValueAtTime(0.18, beat.time + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, beat.time + 0.16);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(beat.time);
+          osc.stop(beat.time + 0.18);
+        });
+      }
+    };
+
+    function toggleMute() {
+      SoundEngine.muted = !SoundEngine.muted;
+      document.getElementById('icon-sound-on').classList.toggle('hidden', SoundEngine.muted);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', !SoundEngine.muted);
+      if (!SoundEngine.muted) {
+        SoundEngine.playTap();
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 2: GAME LEVELS & DEVICE SVG TEMPLATES
+     * =========================================================================
+     */
+    const DEVICE_SVGS = {
+      pc: `
+        <svg class="w-11 h-11 text-sky-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <rect x="2" y="3" width="20" height="14" rx="2" class="fill-white" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8M12 17v4" />
+          <circle cx="12" cy="14" r="0.8" fill="currentColor" />
+        </svg>`,
+      switch: `
+        <svg class="w-11 h-11 text-blue-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <rect x="2" y="7" width="20" height="10" rx="2" class="fill-white" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 11h2m3 0h2m3 0h2M6 14h2m3 0h2m3 0h2" />
+        </svg>`,
+      building: `
+        <svg class="w-11 h-11 text-cyan-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" class="fill-white" d="M4 21V5a2 2 0 012-2h8a2 2 0 012 2v16M16 11h2a2 2 0 012 2v8M2 21h20" />
+          <path stroke-linecap="round" d="M8 7h4M8 11h4M8 15h4" />
+        </svg>`,
+      wallOutlet: `
+        <svg class="w-11 h-11 text-slate-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <rect x="4" y="3" width="16" height="18" rx="3" class="fill-white" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+        </svg>`,
+      cableModem: `
+        <svg class="w-11 h-11 text-sky-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <rect x="6" y="3" width="12" height="18" rx="2.5" class="fill-white" />
+          <circle cx="12" cy="7" r="1" fill="#10B981" stroke="none" />
+          <circle cx="12" cy="10.5" r="1" fill="#0EA5E9" stroke="none" />
+          <circle cx="12" cy="14" r="1" fill="#0EA5E9" stroke="none" />
+          <path stroke-linecap="round" d="M9 18h6" />
+        </svg>`
+    };
+
+    const LEVELS = [
+      {
+        id: 1,
+        prompt: 'ด่านที่ 1: เชื่อมต่อ PC เข้ากับ Switch ภายในห้องทำงาน ระยะห่าง 15 เมตร',
+        answer: 'straight',
+        successText: 'ถูกต้อง! อุปกรณ์ต่างชนิดกันในระยะไม่เกิน 100 เมตร ใช้สายตรง (Straight-through) ได้อย่างสมบูรณ์',
+        hintText: 'ลองสังเกตชนิดอุปกรณ์ทั้งสองฝั่ง (ต่างชนิดกัน) และระยะทางที่ไม่ไกลมาก',
+        dev1: { name: 'PC คอมพิวเตอร์', sub: 'พอร์ต RJ45 LAN', icon: 'pc' },
+        dev2: { name: 'Network Switch', sub: 'พอร์ต RJ45 Access', icon: 'switch' }
+      },
+      {
+        id: 2,
+        prompt: 'ด่านที่ 2: เชื่อมต่อ Switch รุ่นเก่า เข้ากับ Switch รุ่นเก่า (ไม่มี Auto-MDIX) ในตู้แร็คเดียวกัน',
+        answer: 'crossover',
+        successText: 'ถูกต้อง! อุปกรณ์ชนิดเดียวกันที่ไม่มีระบบสลับขาอัตโนมัติ ต้องใช้สายไขว้ (Crossover) เพื่อให้ขาส่งตรงกับขารับ',
+        hintText: 'อุปกรณ์ทั้งสองฝั่งเป็นชนิดเดียวกันและไม่มี Auto-MDIX ต้องใช้สายที่สลับขาส่ง-รับ',
+        dev1: { name: 'Switch รุ่นเก่า #1', sub: 'ไม่มี Auto-MDIX', icon: 'switch' },
+        dev2: { name: 'Switch รุ่นเก่า #2', sub: 'ไม่มี Auto-MDIX', icon: 'switch' }
+      },
+      {
+        id: 3,
+        prompt: 'ด่านที่ 3: เชื่อมต่อเครือข่ายระหว่างอาคาร A และอาคาร B ระยะทาง 500 เมตร ต้องการความเร็วสูงและกันสัญญาณรบกวน',
+        answer: 'fiber',
+        successText: 'ถูกต้อง! สายใยแก้วนำแสงรองรับระยะทางไกลเกิน 100 เมตรได้สบาย และไม่ถูกรบกวนจากสภาพแวดล้อมภายนอก',
+        hintText: 'ระยะทาง 500 เมตรไกลเกินกว่าสายทองแดงทั่วไปจะส่งสัญญาณได้เสถียร',
+        dev1: { name: 'Core Switch อาคาร A', sub: 'พอร์ต SFP Optical', icon: 'building' },
+        dev2: { name: 'Core Switch อาคาร B', sub: 'พอร์ต SFP Optical', icon: 'building' }
+      },
+      {
+        id: 4,
+        prompt: 'ด่านที่ 4: เชื่อมต่อสัญญาณอินเทอร์เน็ตจากเต้ารับเคเบิล (Wall Outlet) เข้าสู่ Cable Modem',
+        answer: 'coaxial',
+        successText: 'ถูกต้อง! ระบบอินเทอร์เน็ตแบบเคเบิล (DOCSIS) ใช้สายโคแอกเชียลในการส่งสัญญาณเข้าสู่โมเด็ม',
+        hintText: 'ดูที่พอร์ตเชื่อมต่อของ Cable Modem ซึ่งออกแบบมาสำหรับหัวต่อแบบเกลียว/แกนทองแดง',
+        dev1: { name: 'เต้ารับเคเบิล (Wall Outlet)', sub: 'หัวต่อเกลียว F-Type', icon: 'wallOutlet' },
+        dev2: { name: 'Cable Modem', sub: 'พอร์ต Cable In (DOCSIS)', icon: 'cableModem' }
+      }
+    ];
+
+    const CABLE_TYPES = {
+      straight: {
+        label: 'UTP Straight-through',
+        color: '#0284C7',
+        highlight: '#BAE6FD',
+        packetColor: '#38BDF8'
+      },
+      crossover: {
+        label: 'UTP Crossover',
+        color: '#D97706',
+        highlight: '#FDE68A',
+        packetColor: '#F59E0B'
+      },
+      fiber: {
+        label: 'Fiber Optic',
+        color: '#06B6D4',
+        highlight: '#ECFEFF',
+        packetColor: '#22D3EE'
+      },
+      coaxial: {
+        label: 'Coaxial',
+        color: '#334155',
+        highlight: '#CBD5E1',
+        packetColor: '#64748B'
+      }
+    };
+
+    /**
+     * =========================================================================
+     * MODULE 3: APPLICATION STATE & CAMERA CONTROLLER (WEBRTC + FALLBACK)
+     * =========================================================================
+     */
+    const GameState = {
+      currentScreen: 'home',
+      levelIndex: 0,
+      score: 0,
+      attemptsOnLevel: 0,
+      selectedCable: 'straight',
+      isConnected: false,
+      isDraggingCable: false,
+      dragFromPort: null,
+      dragPointerPos: { x: 0, y: 0 },
+      snappedToTarget: false,
+      devicePositions: {
+        1: { xPct: 24, yPct: 48 },
+        2: { xPct: 76, yPct: 48 }
+      },
+      deviceScale: 1.0,
+      cameraActive: false,
+      cameraFacingMode: 'user',
+      isCameraMirrored: true,
+      mediaStream: null,
+      levelCompleted: false,
+      packetAnimId: null,
+      lastCableCurve: null
+    };
+
+    async function startCamera(preferredFacing = null) {
+      const videoEl = document.getElementById('ar-camera-video');
+      const overlayEl = document.getElementById('camera-legibility-overlay');
+      const labDecor = document.getElementById('virtual-lab-decor');
+      const dot = document.getElementById('camera-status-dot');
+      const label = document.getElementById('camera-mode-label');
+      const flipBtn = document.getElementById('btn-flip-camera');
+
+      if (preferredFacing) {
+        GameState.cameraFacingMode = preferredFacing;
+      }
+
+      if (GameState.mediaStream) {
+        GameState.mediaStream.getTracks().forEach(track => track.stop());
+        GameState.mediaStream = null;
+      }
+
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Camera API unavailable');
+        }
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: GameState.cameraFacingMode },
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
+            },
+            audio: false
+          });
+        } catch (errFacing) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+
+        GameState.mediaStream = stream;
+        videoEl.srcObject = stream;
+        await videoEl.play();
+
+        const videoTrack = stream.getVideoTracks()[0];
+        const settings = videoTrack && videoTrack.getSettings ? videoTrack.getSettings() : {};
+        const actualFacing = settings.facingMode || GameState.cameraFacingMode;
+        GameState.isCameraMirrored = (actualFacing !== 'environment');
+        videoEl.classList.toggle('camera-mirrored', GameState.isCameraMirrored);
+
+        GameState.cameraActive = true;
+        videoEl.classList.remove('hidden');
+        overlayEl.classList.remove('hidden');
+        labDecor.classList.add('hidden');
+        flipBtn.classList.remove('hidden');
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        label.textContent = GameState.isCameraMirrored ? 'กล้องหน้า AR' : 'กล้องหลัง AR';
+
+        HandTracker.start(videoEl);
+      } catch (err) {
+        stopCamera(false);
+      }
+    }
+
+    function stopCamera(playAudio = false) {
+      const videoEl = document.getElementById('ar-camera-video');
+      const overlayEl = document.getElementById('camera-legibility-overlay');
+      const labDecor = document.getElementById('virtual-lab-decor');
+      const dot = document.getElementById('camera-status-dot');
+      const label = document.getElementById('camera-mode-label');
+      const flipBtn = document.getElementById('btn-flip-camera');
+
+      HandTracker.stop();
+
+      if (GameState.mediaStream) {
+        GameState.mediaStream.getTracks().forEach(track => track.stop());
+        GameState.mediaStream = null;
+      }
+      videoEl.srcObject = null;
+      videoEl.classList.add('hidden');
+      overlayEl.classList.add('hidden');
+      flipBtn.classList.add('hidden');
+      labDecor.classList.remove('hidden');
+
+      GameState.cameraActive = false;
+      dot.className = 'w-2 h-2 rounded-full bg-sky-500';
+      label.textContent = 'Virtual Lab';
+      if (playAudio) SoundEngine.playTap();
+    }
+
+    async function toggleCameraMode() {
+      SoundEngine.playTap();
+      if (GameState.cameraActive) {
+        stopCamera(false);
+      } else {
+        const label = document.getElementById('camera-mode-label');
+        label.textContent = 'กำลังเปิดกล้อง...';
+        await startCamera();
+      }
+    }
+
+    async function flipCameraFacing() {
+      SoundEngine.playTap();
+      const nextFacing = GameState.cameraFacingMode === 'user' ? 'environment' : 'user';
+      await startCamera(nextFacing);
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 4: SCREEN NAVIGATION & LEVEL PROGRESSION
+     * =========================================================================
+     */
+    function showScreen(screenName) {
+      GameState.currentScreen = screenName;
+      document.getElementById('screen-home').classList.toggle('hidden', screenName !== 'home');
+      document.getElementById('screen-game').classList.toggle('hidden', screenName !== 'game');
+      document.getElementById('screen-summary').classList.toggle('hidden', screenName !== 'summary');
+    }
+
+    async function startGame(tryEnableCamera = true) {
+      SoundEngine.playTap();
+      GameState.levelIndex = 0;
+      GameState.score = 0;
+      showScreen('game');
+      loadLevel(0);
+      if (tryEnableCamera && !GameState.cameraActive) {
+        await startCamera();
+      }
+    }
+
+    function goHome() {
+      SoundEngine.playTap();
+      stopPacketAnimation();
+      showScreen('home');
+    }
+
+    function loadLevel(index) {
+      GameState.levelIndex = index;
+      GameState.attemptsOnLevel = 0;
+      GameState.levelCompleted = false;
+      const level = LEVELS[index];
+
+      // Reset Device Positions nicely for responsive screens
+      const isNarrow = window.innerWidth < 640;
+      GameState.devicePositions[1] = isNarrow ? { xPct: 26, yPct: 47 } : { xPct: 27, yPct: 49 };
+      GameState.devicePositions[2] = isNarrow ? { xPct: 74, yPct: 47 } : { xPct: 73, yPct: 49 };
+      updateDeviceTransform(1, false);
+      updateDeviceTransform(2, false);
+
+      // Update HUD
+      document.getElementById('hud-level-badge').textContent = `ด่านที่ ${level.id}/${LEVELS.length}`;
+      document.getElementById('hud-score').textContent = GameState.score;
+      document.getElementById('mission-text').textContent = level.prompt;
+      document.getElementById('mission-subhint').textContent = 'ลากสายเชื่อม 2 พอร์ต แล้วใช้นิ้วชี้เล็งที่สายหรือกดปุ่มเพื่อเชื่อมต่อข้อมูล';
+      HandTracker.resetLevelAimState();
+
+      // Update Devices
+      document.getElementById('device-1-icon').innerHTML = DEVICE_SVGS[level.dev1.icon];
+      document.getElementById('device-1-name').textContent = level.dev1.name;
+      document.getElementById('device-1-sub').textContent = level.dev1.sub;
+
+      document.getElementById('device-2-icon').innerHTML = DEVICE_SVGS[level.dev2.icon];
+      document.getElementById('device-2-name').textContent = level.dev2.name;
+      document.getElementById('device-2-sub').textContent = level.dev2.sub;
+
+      clearCableConnection(false);
+      hideFeedbackToast();
+      setDeviceLEDs('neutral');
+    }
+
+    function nextLevel() {
+      SoundEngine.playTap();
+      if (GameState.levelIndex + 1 < LEVELS.length) {
+        loadLevel(GameState.levelIndex + 1);
+      } else {
+        showSummary();
+      }
+    }
+
+    function showSummary() {
+      stopPacketAnimation();
+      showScreen('summary');
+      SoundEngine.playSuccess();
+
+      const score = GameState.score;
+      document.getElementById('summary-final-score').textContent = score;
+
+      let rank = 'ระดับ: ผู้เชี่ยวชาญระบบเครือข่าย (Network Architect)';
+      let comment = 'ยอดเยี่ยมไร้ที่ติ! คุณเข้าใจหลักการเลือกและติดตั้งสายสัญญาณครบทุกประเภท';
+      if (score < 300) {
+        rank = 'ระดับ: ช่างเทคนิคเครือข่ายฝึกหัด (Junior Network Tech)';
+        comment = 'ทำได้ดี! ลองทบทวนบทเรียนเรื่อง T568A/B และระยะทางของสายแต่ละชนิดเพื่อทำคะแนนให้เต็ม 400';
+      } else if (score < 400) {
+        rank = 'ระดับ: วิศวกรเครือข่ายมืออาชีพ (Network Engineer)';
+        comment = 'เก่งมาก! คุณสามารถวิเคราะห์อุปกรณ์และเลือกสายสัญญาณได้อย่างแม่นยำ';
+      }
+
+      document.getElementById('summary-rank').textContent = rank;
+      document.getElementById('summary-comment').textContent = comment;
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 5: AR DEVICE POSITIONING, SCALING & PINCH-TO-ZOOM
+     * =========================================================================
+     */
+    function updateDeviceTransform(deviceId, isDragging = false) {
+      const el = document.getElementById(`device-${deviceId}`);
+      const pos = GameState.devicePositions[deviceId];
+      const activeScale = isDragging ? (GameState.deviceScale * 1.06) : GameState.deviceScale;
+
+      el.style.left = `${pos.xPct}%`;
+      el.style.top = `${pos.yPct}%`;
+      el.style.transform = `translate(-50%, -50%) scale(${activeScale.toFixed(3)})`;
+      el.classList.toggle('dragging', isDragging);
+    }
+
+    function adjustDeviceScale(delta) {
+      SoundEngine.playTap();
+      GameState.deviceScale = Math.max(0.7, Math.min(1.45, +(GameState.deviceScale + delta).toFixed(2)));
+      document.getElementById('scale-indicator').textContent = `${Math.round(GameState.deviceScale * 100)}%`;
+      updateDeviceTransform(1, false);
+      updateDeviceTransform(2, false);
+      requestAnimationFrame(updateCableSVG);
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 6: REAL-TIME CABLE DRAWING (SVG CUBIC BEZIER) & DRAG-AND-DROP
+     * =========================================================================
+     */
+    function selectCable(type) {
+      SoundEngine.playSnap();
+      GameState.selectedCable = type;
+      const info = CABLE_TYPES[type];
+      document.getElementById('selected-cable-badge').textContent = info.label;
+
+      document.querySelectorAll('.cable-option-btn').forEach(btn => {
+        const isSelected = btn.dataset.cable === type;
+        btn.classList.toggle('border-2', isSelected);
+        btn.classList.toggle('border-sky-500', isSelected);
+        btn.classList.toggle('bg-sky-50/90', isSelected);
+        btn.classList.toggle('border', !isSelected);
+        btn.classList.toggle('border-slate-200/90', !isSelected);
+        btn.classList.toggle('bg-white/80', !isSelected);
+      });
+
+      updateCableSVG();
+      if (!GameState.levelCompleted) {
+        hideFeedbackToast();
+        setDeviceLEDs(GameState.isConnected ? 'connected' : 'neutral');
+      }
+    }
+
+    function getPortCenter(portNum) {
+      const portEl = document.getElementById(`port-${portNum}`);
+      const rect = portEl.getBoundingClientRect();
+      return {
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2
+      };
+    }
+
+    function updateCableSVG() {
+      const shadowPath = document.getElementById('cable-shadow-path');
+      const mainPath = document.getElementById('cable-main-path');
+      const highlightPath = document.getElementById('cable-highlight-path');
+      const plugStart = document.getElementById('cable-plug-start');
+      const plugEnd = document.getElementById('cable-plug-end');
+
+      if (!GameState.isConnected && !GameState.isDraggingCable) {
+        shadowPath.setAttribute('d', '');
+        mainPath.setAttribute('d', '');
+        highlightPath.setAttribute('d', '');
+        plugStart.classList.add('hidden');
+        plugEnd.classList.add('hidden');
+        GameState.lastCableCurve = null;
+        return;
+      }
+
+      let p1, p2;
+      if (GameState.isConnected) {
+        p1 = getPortCenter(1);
+        p2 = getPortCenter(2);
+      } else if (GameState.isDraggingCable) {
+        const startPort = GameState.dragFromPort;
+        const targetPort = startPort === 1 ? 2 : 1;
+        p1 = getPortCenter(startPort);
+        p2 = GameState.snappedToTarget ? getPortCenter(targetPort) : GameState.dragPointerPos;
+      }
+
+      // Compute realistic gravity-sagging Cubic Bezier curve
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const dist = Math.hypot(dx, dy);
+      const sag = Math.max(48, Math.min(170, dist * 0.32));
+
+      const cx1 = p1.x + dx * 0.25;
+      const cy1 = p1.y + sag;
+      const cx2 = p2.x - dx * 0.25;
+      const cy2 = p2.y + sag;
+
+      GameState.lastCableCurve = { p1, cx1, cy1, cx2, cy2, p2 };
+
+      const d = `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} C ${cx1.toFixed(1)} ${cy1.toFixed(1)}, ${cx2.toFixed(1)} ${cy2.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+      const cableStyle = CABLE_TYPES[GameState.selectedCable];
+
+      shadowPath.setAttribute('d', d);
+      mainPath.setAttribute('d', d);
+      mainPath.setAttribute('stroke', cableStyle.color);
+
+      highlightPath.setAttribute('d', d);
+      highlightPath.setAttribute('stroke', cableStyle.highlight);
+
+      plugStart.setAttribute('cx', p1.x);
+      plugStart.setAttribute('cy', p1.y);
+      plugStart.setAttribute('fill', cableStyle.color);
+      plugStart.classList.remove('hidden');
+
+      plugEnd.setAttribute('cx', p2.x);
+      plugEnd.setAttribute('cy', p2.y);
+      plugEnd.setAttribute('fill', cableStyle.color);
+      plugEnd.classList.remove('hidden');
+    }
+
+    function clearCableConnection(playAudio = true) {
+      if (playAudio) SoundEngine.playTap();
+      GameState.isConnected = false;
+      GameState.isDraggingCable = false;
+      GameState.dragFromPort = null;
+      GameState.snappedToTarget = false;
+      stopPacketAnimation();
+
+      document.getElementById('port-1').classList.remove('port-connected', 'port-hover-snap');
+      document.getElementById('port-2').classList.remove('port-connected', 'port-hover-snap');
+      updateConnectionUI();
+      updateCableSVG();
+      if (!GameState.levelCompleted) {
+        setDeviceLEDs('neutral');
+        hideFeedbackToast();
+      }
+    }
+
+    function updateConnectionUI() {
+      const testBtn = document.getElementById('btn-test-connection');
+      const testLabel = document.getElementById('btn-test-label');
+      const clearBtn = document.getElementById('btn-clear-cable');
+
+      if (GameState.isConnected) {
+        clearBtn.classList.remove('hidden');
+        testBtn.disabled = false;
+        testBtn.className = 'w-full py-3 sm:py-3.5 rounded-2xl font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white shadow-lg shadow-sky-500/25 active:scale-95 cursor-pointer';
+        testLabel.textContent = 'ทดสอบสัญญาณ (Test Connection)';
+      } else {
+        clearBtn.classList.add('hidden');
+        testBtn.disabled = true;
+        testBtn.className = 'w-full py-3 sm:py-3.5 rounded-2xl font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 bg-slate-200 text-slate-400 cursor-not-allowed';
+        testLabel.textContent = 'กรุณาลากสายเชื่อมทั้ง 2 พอร์ตก่อนทดสอบ';
+      }
+    }
+
+    function setDeviceLEDs(status) {
+      const led1 = document.getElementById('led-1');
+      const led2 = document.getElementById('led-2');
+      const map = {
+        neutral: 'w-2.5 h-2.5 rounded-full bg-slate-300 ring-2 ring-white transition-colors',
+        connected: 'w-2.5 h-2.5 rounded-full bg-sky-400 ring-2 ring-white transition-colors',
+        success: 'w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-200 animate-pulse',
+        error: 'w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-rose-200 animate-pulse'
+      };
+      led1.className = map[status] || map.neutral;
+      led2.className = map[status] || map.neutral;
+    }
+
+    function initDragAndDrop() {
+      // 1. Device Dragging via Pointer Events
+      [1, 2].forEach(devId => {
+        const el = document.getElementById(`device-${devId}`);
+        let dragging = false;
+        let offsetX = 0;
+        let offsetY = 0;
+
+        el.addEventListener('pointerdown', (e) => {
+          if (e.target.closest('.port-connector')) return;
+          e.preventDefault();
+          dragging = true;
+          el.setPointerCapture(e.pointerId);
+
+          const rect = el.getBoundingClientRect();
+          const centerX = rect.left + rect.width / 2;
+          const centerY = rect.top + rect.height / 2;
+          offsetX = e.clientX - centerX;
+          offsetY = e.clientY - centerY;
+
+          updateDeviceTransform(devId, true);
+          SoundEngine.playTap();
+        });
+
+        el.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+
+          const clampedX = Math.max(85, Math.min(vw - 85, e.clientX - offsetX));
+          const clampedY = Math.max(155, Math.min(vh - 185, e.clientY - offsetY));
+
+          GameState.devicePositions[devId] = {
+            xPct: (clampedX / vw) * 100,
+            yPct: (clampedY / vh) * 100
+          };
+          updateDeviceTransform(devId, true);
+          updateCableSVG();
+        });
+
+        const endDeviceDrag = (e) => {
+          if (!dragging) return;
+          dragging = false;
+          try { el.releasePointerCapture(e.pointerId); } catch (err) {}
+          updateDeviceTransform(devId, false);
+          updateCableSVG();
+        };
+
+        el.addEventListener('pointerup', endDeviceDrag);
+        el.addEventListener('pointercancel', endDeviceDrag);
+      });
+
+      // 2. Port-to-Port Cable Dragging with Magnetic Snap
+      [1, 2].forEach(portNum => {
+        const portEl = document.getElementById(`port-${portNum}`);
+        const targetPortNum = portNum === 1 ? 2 : 1;
+        const targetPortEl = document.getElementById(`port-${targetPortNum}`);
+
+        portEl.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+
+          if (GameState.isConnected) {
+            clearCableConnection(false);
+          }
+
+          GameState.isDraggingCable = true;
+          GameState.dragFromPort = portNum;
+          GameState.snappedToTarget = false;
+          GameState.dragPointerPos = { x: e.clientX, y: e.clientY };
+
+          portEl.setPointerCapture(e.pointerId);
+          portEl.classList.add('port-hover-snap');
+          SoundEngine.playSnap();
+          updateCableSVG();
+        });
+
+        portEl.addEventListener('pointermove', (e) => {
+          if (!GameState.isDraggingCable || GameState.dragFromPort !== portNum) return;
+          const targetCenter = getPortCenter(targetPortNum);
+          const dist = Math.hypot(e.clientX - targetCenter.x, e.clientY - targetCenter.y);
+
+          const SNAP_RADIUS = 56;
+          if (dist <= SNAP_RADIUS) {
+            if (!GameState.snappedToTarget) {
+              GameState.snappedToTarget = true;
+              targetPortEl.classList.add('port-hover-snap');
+              SoundEngine.playTap();
+            }
+            GameState.dragPointerPos = targetCenter;
+          } else {
+            GameState.snappedToTarget = false;
+            targetPortEl.classList.remove('port-hover-snap');
+            GameState.dragPointerPos = { x: e.clientX, y: e.clientY };
+          }
+          updateCableSVG();
+        });
+
+        const endCableDrag = (e) => {
+          if (!GameState.isDraggingCable || GameState.dragFromPort !== portNum) return;
+          try { portEl.releasePointerCapture(e.pointerId); } catch (err) {}
+
+          portEl.classList.remove('port-hover-snap');
+          targetPortEl.classList.remove('port-hover-snap');
+
+          if (GameState.snappedToTarget) {
+            GameState.isConnected = true;
+            GameState.isDraggingCable = false;
+            GameState.dragFromPort = null;
+            document.getElementById('port-1').classList.add('port-connected');
+            document.getElementById('port-2').classList.add('port-connected');
+            setDeviceLEDs('connected');
+            SoundEngine.playSnap();
+          } else {
+            GameState.isConnected = false;
+            GameState.isDraggingCable = false;
+            GameState.dragFromPort = null;
+          }
+
+          updateConnectionUI();
+          updateCableSVG();
+        };
+
+        portEl.addEventListener('pointerup', endCableDrag);
+        portEl.addEventListener('pointercancel', endCableDrag);
+      });
+
+      // 3. Pinch-to-Zoom support on Playfield
+      const playfield = document.getElementById('ar-playfield');
+      let initialPinchDist = null;
+      let initialScale = 1.0;
+
+      playfield.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          initialPinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          initialScale = GameState.deviceScale;
+        }
+      }, { passive: true });
+
+      playfield.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && initialPinchDist) {
+          const currentDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const ratio = currentDist / initialPinchDist;
+          GameState.deviceScale = Math.max(0.7, Math.min(1.45, +(initialScale * ratio).toFixed(2)));
+          document.getElementById('scale-indicator').textContent = `${Math.round(GameState.deviceScale * 100)}%`;
+          updateDeviceTransform(1, false);
+          updateDeviceTransform(2, false);
+          updateCableSVG();
+        }
+      }, { passive: true });
+
+      playfield.addEventListener('touchend', () => {
+        initialPinchDist = null;
+      });
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 6.5: REAL-TIME INDEX FINGER TRACKING & CABLE AIM CONTROLLER
+     * Detects index finger via MediaPipe Hands (Landmark #8) so the user can:
+     * 1) Aim index finger at Port 1 -> Port 2 to draw and connect a cable in mid-air
+     * 2) Aim index finger directly at the cable to connect & transmit data
+     * =========================================================================
+     */
+    const HandTracker = {
+      hands: null,
+      running: false,
+      rafId: null,
+      isProcessingFrame: false,
+      smoothedPos: null,
+      lastFrameTime: 0,
+      dwellTarget: null,
+      dwellProgress: 0,
+      fingerHoldingCable: false,
+      cableTestCooldown: false,
+
+      initMediaPipe() {
+        if (this.hands) return true;
+        if (typeof window.Hands === 'undefined') return false;
+
+        try {
+          this.hands = new window.Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+          });
+          this.hands.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.62,
+            minTrackingConfidence: 0.58
+          });
+          this.hands.onResults((results) => this.onResults(results));
+          return true;
+        } catch (err) {
+          return false;
+        }
+      },
+
+      start(videoEl) {
+        const pill = document.getElementById('hand-tracking-pill');
+        const dot = document.getElementById('hand-tracking-dot');
+        const text = document.getElementById('hand-tracking-text');
+
+        if (!this.initMediaPipe()) {
+          if (pill) {
+            pill.classList.remove('hidden');
+            dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
+            text.textContent = 'โหมดสัมผัสหน้าจอ';
+          }
+          return;
+        }
+
+        this.running = true;
+        this.smoothedPos = null;
+        this.resetLevelAimState();
+
+        if (pill) {
+          pill.classList.remove('hidden');
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+          text.textContent = 'ยกนิ้วชี้หน้ากล้องเพื่อเล็งสาย...';
+        }
+
+        const processLoop = async () => {
+          if (!this.running) return;
+          if (videoEl.readyState >= 2 && !this.isProcessingFrame) {
+            this.isProcessingFrame = true;
+            try {
+              await this.hands.send({ image: videoEl });
+            } catch (e) {
+              // Ignore transient frame drop
+            } finally {
+              this.isProcessingFrame = false;
+            }
+          }
+          this.rafId = requestAnimationFrame(processLoop);
+        };
+        this.rafId = requestAnimationFrame(processLoop);
+      },
+
+      stop() {
+        this.running = false;
+        if (this.rafId) {
+          cancelAnimationFrame(this.rafId);
+          this.rafId = null;
+        }
+        this.resetLevelAimState();
+        const reticle = document.getElementById('finger-ar-reticle');
+        const pill = document.getElementById('hand-tracking-pill');
+        if (reticle) reticle.classList.add('hidden');
+        if (pill) pill.classList.add('hidden');
+      },
+
+      resetLevelAimState() {
+        this.dwellTarget = null;
+        this.dwellProgress = 0;
+        this.fingerHoldingCable = false;
+        this.cableTestCooldown = false;
+        const mainPath = document.getElementById('cable-main-path');
+        if (mainPath) mainPath.classList.remove('cable-aim-active');
+        const p1 = document.getElementById('port-1');
+        const p2 = document.getElementById('port-2');
+        if (p1) p1.classList.remove('port-hover-snap');
+        if (p2) p2.classList.remove('port-hover-snap');
+      },
+
+      getClosestPointOnCable(x, y) {
+        const curve = GameState.lastCableCurve;
+        if (!curve) return null;
+
+        const { p1, cx1, cy1, cx2, cy2, p2 } = curve;
+        let minDist = Infinity;
+        let bestPt = { x: 0, y: 0 };
+
+        const steps = 36;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const mt = 1 - t;
+          const bx = mt * mt * mt * p1.x + 3 * mt * mt * t * cx1 + 3 * mt * t * t * cx2 + t * t * t * p2.x;
+          const by = mt * mt * mt * p1.y + 3 * mt * mt * t * cy1 + 3 * mt * t * t * cy2 + t * t * t * p2.y;
+          const d = Math.hypot(x - bx, y - by);
+          if (d < minDist) {
+            minDist = d;
+            bestPt = { x: bx, y: by };
+          }
+        }
+        return { distance: minDist, point: bestPt };
+      },
+
+      onResults(results) {
+        if (!this.running || GameState.currentScreen !== 'game') return;
+
+        const now = performance.now();
+        const dt = this.lastFrameTime ? Math.min(0.1, (now - this.lastFrameTime) / 1000) : 0.033;
+        this.lastFrameTime = now;
+
+        const reticle = document.getElementById('finger-ar-reticle');
+        const dot = document.getElementById('hand-tracking-dot');
+        const text = document.getElementById('hand-tracking-text');
+        const mainPath = document.getElementById('cable-main-path');
+
+        const landmarks = results.multiHandLandmarks && results.multiHandLandmarks[0];
+        if (!landmarks) {
+          reticle.classList.add('hidden');
+          mainPath.classList.remove('cable-aim-active');
+          this.dwellTarget = null;
+          this.dwellProgress = 0;
+          if (dot && text) {
+            dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+            text.textContent = 'ยกนิ้วชี้หน้ากล้องเพื่อเล็งสาย...';
+          }
+          return;
+        }
+
+        // Landmark #8 is the Index Finger Tip
+        const indexTip = landmarks[8];
+        const rawNormX = GameState.isCameraMirrored ? (1 - indexTip.x) : indexTip.x;
+        const targetX = rawNormX * window.innerWidth;
+        const targetY = indexTip.y * window.innerHeight;
+
+        if (!this.smoothedPos) {
+          this.smoothedPos = { x: targetX, y: targetY };
+        } else {
+          this.smoothedPos.x += (targetX - this.smoothedPos.x) * 0.42;
+          this.smoothedPos.y += (targetY - this.smoothedPos.y) * 0.42;
+        }
+
+        let aimX = this.smoothedPos.x;
+        let aimY = this.smoothedPos.y;
+
+        if (dot && text) {
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+          text.textContent = 'ตรวจพบนิ้วชี้ AR พร้อมเล็ง';
+        }
+
+        const p1Center = getPortCenter(1);
+        const p2Center = getPortCenter(2);
+        const distP1 = Math.hypot(aimX - p1Center.x, aimY - p1Center.y);
+        const distP2 = Math.hypot(aimX - p2Center.x, aimY - p2Center.y);
+
+        const PORT_AIM_RADIUS = 58;
+        const CABLE_AIM_RADIUS = 46;
+
+        let statusLabel = 'นิ้วชี้ AR • เล็งพอร์ตหรือสาย';
+        let ringColor = '#0EA5E9';
+        mainPath.classList.remove('cable-aim-active');
+        document.getElementById('port-1').classList.remove('port-hover-snap');
+        document.getElementById('port-2').classList.remove('port-hover-snap');
+
+        // CASE 1: Finger is guiding an unattached cable in mid-air
+        if (this.fingerHoldingCable && GameState.isDraggingCable) {
+          const targetPortNum = GameState.dragFromPort === 1 ? 2 : 1;
+          const targetCenter = targetPortNum === 1 ? p1Center : p2Center;
+          const distTarget = Math.hypot(aimX - targetCenter.x, aimY - targetCenter.y);
+
+          GameState.dragPointerPos = { x: aimX, y: aimY };
+          statusLabel = `เล็งนิ้วไปที่พอร์ต ${targetPortNum} เพื่อเสียบสาย`;
+          ringColor = '#38BDF8';
+          this.dwellProgress = 0.35;
+
+          if (distTarget <= PORT_AIM_RADIUS) {
+            GameState.snappedToTarget = true;
+            GameState.isConnected = true;
+            GameState.isDraggingCable = false;
+            GameState.dragFromPort = null;
+            this.fingerHoldingCable = false;
+            this.dwellTarget = null;
+            this.dwellProgress = 0;
+
+            document.getElementById('port-1').classList.add('port-connected');
+            document.getElementById('port-2').classList.add('port-connected');
+            setDeviceLEDs('connected');
+            SoundEngine.playSnap();
+            updateConnectionUI();
+          }
+          updateCableSVG();
+        }
+        // CASE 2: Cable not connected yet -> Aim index finger at Port 1 or Port 2 to pick up cable
+        else if (!GameState.isConnected) {
+          if (distP1 <= PORT_AIM_RADIUS || distP2 <= PORT_AIM_RADIUS) {
+            const targetPort = distP1 <= distP2 ? 1 : 2;
+            const targetKey = `port-${targetPort}`;
+            const portCenter = targetPort === 1 ? p1Center : p2Center;
+
+            aimX = portCenter.x;
+            aimY = portCenter.y;
+            document.getElementById(targetKey).classList.add('port-hover-snap');
+
+            if (this.dwellTarget !== targetKey) {
+              this.dwellTarget = targetKey;
+              this.dwellProgress = 0;
+            }
+            this.dwellProgress = Math.min(1, this.dwellProgress + dt / 0.5);
+            statusLabel = `กำลังจับสายที่พอร์ต ${targetPort}...`;
+            ringColor = '#0284C7';
+
+            if (this.dwellProgress >= 1) {
+              this.fingerHoldingCable = true;
+              this.dwellTarget = null;
+              this.dwellProgress = 0;
+              GameState.isDraggingCable = true;
+              GameState.dragFromPort = targetPort;
+              GameState.dragPointerPos = { x: aimX, y: aimY };
+              SoundEngine.playSnap();
+              updateCableSVG();
+            }
+          } else {
+            this.dwellTarget = null;
+            this.dwellProgress = Math.max(0, this.dwellProgress - dt * 2.5);
+          }
+        }
+        // CASE 3: Cable IS connected -> Aim index finger directly at the cable to connect & transmit data
+        else if (GameState.isConnected && !GameState.levelCompleted) {
+          const hit = this.getClosestPointOnCable(aimX, aimY);
+          if (hit && hit.distance <= CABLE_AIM_RADIUS) {
+            aimX = hit.point.x;
+            aimY = hit.point.y;
+            mainPath.classList.add('cable-aim-active');
+
+            if (!this.cableTestCooldown) {
+              if (this.dwellTarget !== 'cable') {
+                this.dwellTarget = 'cable';
+                this.dwellProgress = 0;
+                SoundEngine.playTap();
+              }
+              this.dwellProgress = Math.min(1, this.dwellProgress + dt / 0.75);
+              const pct = Math.round(this.dwellProgress * 100);
+              statusLabel = `เล็งสายสำเร็จ • กำลังเชื่อมต่อข้อมูล ${pct}%`;
+              ringColor = '#10B981';
+
+              if (this.dwellProgress >= 1) {
+                this.cableTestCooldown = true;
+                this.dwellTarget = null;
+                this.dwellProgress = 0;
+                testConnection();
+              }
+            } else {
+              statusLabel = 'เล็งสายใหม่เพื่อทดสอบอีกครั้ง';
+              ringColor = '#0EA5E9';
+            }
+          } else {
+            this.dwellTarget = null;
+            this.dwellProgress = Math.max(0, this.dwellProgress - dt * 2.5);
+            this.cableTestCooldown = false;
+            statusLabel = 'เล็งนิ้วชี้ไปที่สายเพื่อเชื่อมต่อข้อมูล';
+          }
+        } else if (GameState.levelCompleted) {
+          statusLabel = 'เชื่อมต่อข้อมูลสำเร็จแล้ว ✓';
+          ringColor = '#10B981';
+          this.dwellProgress = 1;
+        }
+
+        // Render AR Finger Reticle Position & Circular Gauge
+        reticle.classList.remove('hidden');
+        reticle.style.left = `${aimX}px`;
+        reticle.style.top = `${aimY}px`;
+
+        const progressCircle = document.getElementById('reticle-progress-circle');
+        const centerDot = document.getElementById('reticle-center-dot');
+        const labelEl = document.getElementById('reticle-label');
+
+        const circumference = 150.8;
+        const offset = circumference * (1 - this.dwellProgress);
+        progressCircle.style.strokeDashoffset = offset.toFixed(1);
+        progressCircle.setAttribute('stroke', ringColor);
+        centerDot.style.backgroundColor = ringColor;
+        labelEl.textContent = statusLabel;
+      }
+    };
+
+    /**
+     * =========================================================================
+     * MODULE 7: DATA PACKET ANIMATION & CONNECTION EVALUATION
+     * =========================================================================
+     */
+    function testConnection() {
+      if (!GameState.isConnected) return;
+      SoundEngine.playTap();
+
+      const level = LEVELS[GameState.levelIndex];
+      const isCorrect = GameState.selectedCable === level.answer;
+
+      // Animate Data Packets along the Bezier Cable
+      animateDataPackets(isCorrect);
+
+      if (isCorrect) {
+        if (!GameState.levelCompleted) {
+          const earned = Math.max(50, 100 - GameState.attemptsOnLevel * 25);
+          GameState.score += earned;
+          document.getElementById('hud-score').textContent = GameState.score;
+          GameState.levelCompleted = true;
+        }
+        SoundEngine.playSuccess();
+        setDeviceLEDs('success');
+        showFeedbackToast(true, 'เชื่อมต่อสำเร็จ! สัญญาณเสถียร', level.successText);
+      } else {
+        GameState.attemptsOnLevel += 1;
+        SoundEngine.playError();
+        setDeviceLEDs('error');
+        showFeedbackToast(false, 'สัญญาณขัดข้อง! ชนิดสายยังไม่เหมาะสม', `คำใบ้: ${level.hintText}`);
+      }
+    }
+
+    function animateDataPackets(isSuccess) {
+      stopPacketAnimation();
+      const mainPath = document.getElementById('cable-main-path');
+      const group = document.getElementById('data-packets-group');
+      const totalLen = mainPath.getTotalLength();
+      if (!totalLen) return;
+
+      const packetCount = 4;
+      const packets = [];
+      for (let i = 0; i < packetCount; i++) {
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('r', '6');
+        circle.setAttribute('fill', isSuccess ? '#10B981' : '#F43F5E');
+        circle.setAttribute('stroke', '#FFFFFF');
+        circle.setAttribute('stroke-width', '2');
+        circle.setAttribute('filter', 'url(#packet-glow)');
+        group.appendChild(circle);
+        packets.push({ el: circle, offset: i / packetCount });
+      }
+
+      let progress = 0;
+      const startTime = performance.now();
+      const duration = isSuccess ? 2600 : 1100;
+
+      function step(now) {
+        const elapsed = now - startTime;
+        if (!isSuccess && elapsed > duration) {
+          stopPacketAnimation();
+          return;
+        }
+
+        const currentLen = mainPath.getTotalLength();
+        progress = (elapsed % 1200) / 1200;
+
+        packets.forEach(pkt => {
+          let t = (progress + pkt.offset) % 1;
+          if (!isSuccess && t > 0.55) {
+            pkt.el.setAttribute('opacity', Math.max(0, 1 - (t - 0.55) * 4));
+          } else {
+            pkt.el.setAttribute('opacity', '1');
+          }
+          const pt = mainPath.getPointAtLength(t * currentLen);
+          pkt.el.setAttribute('cx', pt.x);
+          pkt.el.setAttribute('cy', pt.y);
+        });
+
+        GameState.packetAnimId = requestAnimationFrame(step);
+      }
+
+      GameState.packetAnimId = requestAnimationFrame(step);
+    }
+
+    function stopPacketAnimation() {
+      if (GameState.packetAnimId) {
+        cancelAnimationFrame(GameState.packetAnimId);
+        GameState.packetAnimId = null;
+      }
+      const group = document.getElementById('data-packets-group');
+      if (group) group.innerHTML = '';
+    }
+
+    function showFeedbackToast(isSuccess, title, desc) {
+      const toast = document.getElementById('feedback-toast');
+      const card = document.getElementById('feedback-card');
+      const iconWrap = document.getElementById('feedback-icon-wrap');
+      const titleEl = document.getElementById('feedback-title');
+      const descEl = document.getElementById('feedback-desc');
+      const nextBtn = document.getElementById('btn-next-level');
+
+      toast.classList.remove('hidden');
+      titleEl.textContent = title;
+      descEl.textContent = desc;
+
+      if (isSuccess) {
+        card.className = 'glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-emerald-500 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3';
+        iconWrap.className = 'w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5';
+        iconWrap.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
+        nextBtn.classList.remove('hidden');
+        nextBtn.textContent = (GameState.levelIndex + 1 < LEVELS.length) ? 'ด่านถัดไป →' : 'ดูสรุปผล →';
+      } else {
+        card.className = 'glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-rose-500 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3';
+        iconWrap.className = 'w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5';
+        iconWrap.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M12 3a9 9 0 100 18 9 9 0 000-18z"/></svg>`;
+        nextBtn.classList.add('hidden');
+      }
+    }
+
+    function hideFeedbackToast() {
+      document.getElementById('feedback-toast').classList.add('hidden');
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 8: LESSON MODAL & T568A / T568B PINOUT COLOR RENDERER
+     * =========================================================================
+     */
+    const T568A_PINS = [
+      { pin: 1, name: 'ขาว-เขียว', style: 'repeating-linear-gradient(45deg, #FFFFFF 0 4px, #16A34A 4px 8px)' },
+      { pin: 2, name: 'เขียว', style: '#16A34A' },
+      { pin: 3, name: 'ขาว-ส้ม', style: 'repeating-linear-gradient(45deg, #FFFFFF 0 4px, #F97316 4px 8px)' },
+      { pin: 4, name: 'น้ำเงิน', style: '#2563EB' },
+      { pin: 5, name: 'ขาว-น้ำเงิน', style: 'repeating-linear-gradient(45deg, #FFFFFF 0 4px, #2563EB 4px 8px)' },
+      { pin: 6, name: 'ส้ม', style: '#F97316' },
+      { pin: 7, name: 'ขาว-น้ำตาล', style: 'repeating-linear-gradient(45deg, #FFFFFF 0 4px, #78350F 4px 8px)' },
+      { pin: 8, name: 'น้ำตาล', style: '#78350F' }
+    ];
+
+    const T568B_PINS = [
+      { pin: 1, name: 'ขาว-ส้ม', style: 'repeating-linear-gradient(45deg, #FFFFFF 0 4px, #F97316 4px 8px)' },
+      { pin: 2, name: 'ส้ม', style: '#F97316' },
+      { pin: 3, name: 'ขาว-เขียว', style: 'repeating-linear-gradient(45deg, #FFFFFF 0 4px, #16A34A 4px 8px)' },
+      { pin: 4, name: 'น้ำเงิน', style: '#2563EB' },
+      { pin: 5, name: 'ขาว-น้ำเงิน', style: 'repeating-linear-gradient(45deg, #FFFFFF 0 4px, #2563EB 4px 8px)' },
+      { pin: 6, name: 'เขียว', style: '#16A34A' },
+      { pin: 7, name: 'ขาว-น้ำตาล', style: 'repeating-linear-gradient(45deg, #FFFFFF 0 4px, #78350F 4px 8px)' },
+      { pin: 8, name: 'น้ำตาล', style: '#78350F' }
+    ];
+
+    function renderPinDiagrams() {
+      const renderList = (containerId, pins) => {
+        const container = document.getElementById(containerId);
+        container.innerHTML = pins.map(p => `
+          <div class="flex flex-col items-center">
+            <span class="text-[10px] font-bold text-slate-500 mb-1">${p.pin}</span>
+            <div class="w-full h-12 rounded-lg border border-slate-300 shadow-inner" style="background: ${p.style};"></div>
+            <span class="text-[9px] leading-tight text-slate-600 font-medium mt-1.5 break-words">${p.name}</span>
+          </div>
+        `).join('');
+      };
+      renderList('diagram-t568a', T568A_PINS);
+      renderList('diagram-t568b', T568B_PINS);
+    }
+
+    function openLessonModal() {
+      SoundEngine.playTap();
+      document.getElementById('lesson-modal').classList.remove('hidden');
+    }
+
+    function closeLessonModal() {
+      SoundEngine.playTap();
+      document.getElementById('lesson-modal').classList.add('hidden');
+    }
+
+    /**
+     * =========================================================================
+     * INITIALIZATION ON WINDOW LOAD
+     * =========================================================================
+     */
+    window.addEventListener('resize', () => {
+      if (GameState.currentScreen === 'game') {
+        updateCableSVG();
+      }
+    });
+
+    window.onload = function () {
+      renderPinDiagrams();
+      initDragAndDrop();
+      updateDeviceTransform(1, false);
+      updateDeviceTransform(2, false);
+    };
+  </script>
+</body>
+</html>
